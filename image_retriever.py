@@ -39,8 +39,8 @@ try:
 except OSError:
     pass
 
-# SSL context for safe outgoing requests on macOS/Linux
-_SSL_CTX = ssl._create_unverified_context()
+# Keep certificate verification enabled for all external image requests.
+_SSL_CTX = ssl.create_default_context()
 _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
 # Known bad signatures (rate limit banners, small placeholder SVGs/GIFs)
@@ -222,24 +222,24 @@ def get_preset_image_bytes(role: str = "wanderer", genre: str = "fantasy") -> tu
         "pilot": "astronaut.jpg",
         "cat": "cat.jpg",
         "hacker": "cyberpunk.jpg",
-        "detective": "noir.jpg",
+        "detective": "cyberpunk.jpg",
         "scientist": "astronaut.jpg",
         "witch": "fantasy.jpg",
         "fighter": "fantasy.jpg",
         "scholar": "fantasy.jpg",
-        "sailor": "ocean.jpg",
+        "sailor": "fantasy.jpg",
     }
 
     # Genre fallback map
     genre_map = {
         "scifi": "astronaut.jpg",
         "cyberpunk": "cyberpunk.jpg",
-        "mystery": "noir.jpg",
-        "noir": "noir.jpg",
+        "mystery": "cyberpunk.jpg",
+        "noir": "cyberpunk.jpg",
         "fantasy": "fantasy.jpg",
-        "horror": "gothic.jpg",
+        "horror": "fantasy.jpg",
         "adventure": "fantasy.jpg",
-        "ocean": "ocean.jpg",
+        "ocean": "fantasy.jpg",
     }
 
     chosen_file = role_map.get(role_key) or genre_map.get(genre_key) or "fantasy.jpg"

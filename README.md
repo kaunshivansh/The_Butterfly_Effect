@@ -1,8 +1,8 @@
 # The Butterfly Effect
 
-A private, local-first text RPG. Start with any premise, then play through an original procedural narrative shaped by your actions, character, world state, and consequences.
+A local-first text RPG. Start with any premise, then play through an original procedural narrative shaped by your actions, character, world state, and consequences.
 
-There are no generated images, audio layers, accounts, uploads, or external AI services. The game is deliberately only about reading, deciding, and discovering what your choices change.
+The story engine runs locally without an LLM. The game also resolves scene art through Pollinations and image search services, with bundled preset images as a fallback. Image requests can include the current scene prompt and its role, genre, and location; use offline image blocking or disable image retrieval if you do not want those details sent to third parties. There are no accounts or audio layers.
 
 ## Run locally
 
@@ -24,9 +24,9 @@ Open http://127.0.0.1:5050. Set `PORT=5000` only if that port is free on your ma
 
 ## Privacy and saves
 
-Saves are JSON files in `saves/`. Every new story gets a high-entropy private access key, stored only in the game URL and hashed on disk. The server does not expose a global save or checkpoint listing, and a save cannot be read or changed without its key.
+Saves are JSON files in `saves/`. Every new story gets a high-entropy private access key, passed in the game URL and stored only as a hash in the save file. The server does not expose a global save or checkpoint listing, and a save cannot be read or changed without its key. Anyone with the full game URL can access that save, so treat it like a password.
 
-This is a local application by design. If you deploy it, use a persistent volume or replace the file-store functions in `app.py` with an authenticated database; serverless temporary filesystems are not appropriate for durable game saves.
+For a Vercel deployment, saves use `/tmp` and are temporary: they can disappear between serverless instances or restarts. Use a persistent volume or replace the file store in `app.py` with a database before relying on deployed saves.
 
 ## Architecture
 

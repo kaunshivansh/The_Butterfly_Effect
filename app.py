@@ -77,9 +77,8 @@ def _read(save_id):
     try:
         path = SAVES_DIR / f"{save_id}.json"
         if not path.exists():
-            fallback = Path("saves") / f"{save_id}.json"
-            if fallback.exists():
-                path = fallback
+            fallbacks = (Path("saves") / f"{save_id}.json", Path("/tmp/saves") / f"{save_id}.json")
+            path = next((candidate for candidate in fallbacks if candidate.exists()), path)
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) and data.get("id") == save_id else None
     except (OSError, ValueError, TypeError):
