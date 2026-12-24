@@ -200,6 +200,97 @@ AMBIENT_EVENTS = {
     ],
 }
 
+# Genre-specific ambient events so sci-fi, feline, and noir scenes never leak medieval imagery.
+GENRE_AMBIENT_EVENTS = {
+    "scifi": [
+        "A loose tether clicks softly against the hull plating before settling in microgravity.",
+        "Telemetry static spikes across an unused channel, then drops flat.",
+        "Frost crystals shear off an external conduit in a silent pale drift.",
+        "A maintenance drone blinks amber in the far sector, tracking nothing visible.",
+        "Hull metal ticks as shadows lengthen across the sunward bulkhead.",
+    ],
+    "cyberpunk": [
+        "A flickering holo-billboard stalls mid-frame, washing the damp concrete in magenta static.",
+        "Cooling vents exhale warm ozone into the narrow alley below.",
+        "A courier drone threads between power cables overhead, its optic sweep pausing briefly.",
+        "Somewhere beneath the grate, a transformer hums out of sync with the grid.",
+    ],
+    "feline": [
+        "A shutter slams two stories up, scattering startled sparrows across the eaves.",
+        "Rain drips steadily from a rusted gutter into an overturned tin.",
+        "A distant kitchen window opens, releasing a warm draft of bread and roasting fat.",
+        "Something small skitters behind a loose brick, then freezes dead still.",
+        "The scent of another stray lingers sharp along the wet base of the drainpipe.",
+    ],
+    "mystery": [
+        "A cab hisses past on wet asphalt, its tail-lights smearing red across the puddles.",
+        "Steam curls from a street grate and swallows the lower half of the alley lamp.",
+        "A blind slats shut in an upper window a moment after you look up.",
+        "The payphone booth at the corner buzzes with a dead line nobody hung up.",
+        "Rainwater runs dark around a discarded newspaper folded open to the obituaries.",
+    ],
+    "horror": [
+        "A floorboard settles behind you with the measured weight of a careful footstep.",
+        "Water ticks from the ceiling in a rhythm that slows whenever you stop moving.",
+        "The air drops several degrees without a draft to explain it.",
+        "A portrait frame hangs slightly crooked, its dust undisturbed beneath the edge.",
+    ],
+    "adventure": [
+        "Wind shifts through the canopy, carrying the metallic scent of coming rain.",
+        "Loose scree rattles down a nearby slope and vanishes into the shadows.",
+        "A faded trail cairn stands freshly rebuilt, stones balanced too neatly for chance.",
+        "Insects fall abruptly quiet along the narrow stretch ahead.",
+    ],
+}
+
+GENRE_ITEMS = {
+    "scifi": {
+        "weapon": [("Plasma Cutter", "cuts jammed hull seals in a pinch"), ("Arc Baton", "delivers a short disabling shock")],
+        "armour": [("Kevlar Patch Kit", "reinforces a torn suit seam"), ("Thermal Liner", "blunts the deep orbital cold")],
+        "consumable": [("O2 Reserve Cell", "restores a breath of Vitality and steadies focus"), ("Electrolyte Ampoule", "sharpens Resolve under suit stress")],
+        "key": [("Override Keycard", "unlocks restricted bulkhead panels"), ("Maintenance Fob", "opens sealed service hatches")],
+        "artefact": [("Telemetry Blackbox", "holds encrypted flight logs"), ("Beacon Core", "broadcasts a faint signal through interference")],
+        "lore": [("Damaged Datapad", "records the last shift before the outage"), ("Hull Inspection Log", "flags structural stress no one reported")],
+        "accessory": [("Dosimeter Badge", "tracks invisible radiation drift"), ("Magnetized Tether", "anchors you against sudden shear")],
+    },
+    "cyberpunk": {
+        "weapon": [("Stun Knuckles", "ends a close scuffle quietly"), ("Micro-Blade", "slips cleanly past light defenses")],
+        "armour": [("Weave Jacket", "turns aside stray glass and shrapnel"), ("Ballistic Liner", "absorbs the worst of a hard hit")],
+        "consumable": [("Focus Stim", "steadies Resolve when ICE spikes"), ("Med-Patch", "closes minor cuts and restores Vitality")],
+        "key": [("Ghost Passkey", "tricks local subnet locks"), ("Root Token", "bypasses low-tier security gates")],
+        "artefact": [("Encrypted Shard", "carries code worth dying over"), ("Mirror Node", "bounces traces off your signal")],
+        "lore": [("Corp Memo", "exposes a buried ledger transfer"), ("Burned Address List", "names contacts who vanished")],
+        "accessory": [("Optic Filter", "cuts glare and spots hidden cams"), ("Signal Jammer", "buys seconds before drones lock on")],
+    },
+    "feline": {
+        "weapon": [("Sharp Instinct", "keeps claws ready before teeth snap"), ("High Vantage", "gives you the drop in a tight corner")],
+        "armour": [("Dense Winter Coat", "turns aside rain and briars"), ("Loose Scruff", "helps you slip out of a sudden grip")],
+        "consumable": [("Salted Herring Scrap", "restores warmth and Vitality"), ("Warm Bread Crust", "takes the sharp edge off hunger")],
+        "key": [("Bent Fence Gap", "opens a shortcut between courtyards"), ("Loose Cellar Grate", "slips beneath the street out of sight")],
+        "artefact": [("Tarnished Brass Bell", "clinks softly from an old collar"), ("Glass Marble", "rolls straight toward hidden drafts")],
+        "lore": [("Scent Trail", "marks who passed after the rain"), ("Torn Ribbon", "smells faintly of a warm doorway")],
+        "accessory": [("Soft Wool Scrap", "holds a faint comforting scent"), ("Dry Awning Corner", "keeps fur out of the downpour")],
+    },
+    "mystery": {
+        "weapon": [("Lead Sap", "settles stairwell ambushes fast"), ("Heavy Flashlight", "doubles as blind and bludgeon")],
+        "armour": [("Worn Trenchcoat", "shrugs off drizzle and cold brick"), ("Leather Gloves", "keep prints and splinters off your hands")],
+        "consumable": [("Flask of Rye", "steels Resolve on a cold night"), ("Thermos Coffee", "keeps your focus sharp past midnight")],
+        "key": [("Brass Skeleton Key", "turns stubborn tenement latches"), ("Coatcheck Ticket", "claims something left behind in haste")],
+        "artefact": [("Crumpled Matchbook", "holds a scribbled address inside"), ("Pawnshop Watch", "stopped at the exact wrong minute")],
+        "lore": [("Case Dossier", "connects two names that should not meet"), ("Torn Ledger Page", "shows a payoff crossed out in ink")],
+        "accessory": [("Silver Lighter", "throws brief light down dark halls"), ("Press Pass", "opens doors money alone cannot")],
+    },
+    "horror": {
+        "weapon": [("Iron Poker", "gives reach against whatever waits"), ("Salt Pouch", "draws a quiet boundary on wet stone")],
+        "armour": [("Heavy Wool Cloak", "keeps the creeping chill off your spine"), ("Bound Leather Satchel", "guards fragile charms inside")],
+        "consumable": [("Laudanum Vial", "steadies Resolve against the dark"), ("Warm Tonic", "returns a sliver of Vitality")],
+        "key": [("Rusted Crypt Key", "opens doors that protest being moved"), ("Signet Seal", "marks an old vow still honored here")],
+        "artefact": [("Cracked Pocket Mirror", "catches movement behind you"), ("Bone Whistle", "carries further than a human voice")],
+        "lore": [("Ashen Journal", "ends mid-sentence with a smudged date"), ("Prayer Slip", "bears names inked over older names")],
+        "accessory": [("Tallow Stub", "buys ten minutes of shaky light"), ("Silver Rosary", "stays cold even inside your palm")],
+    },
+}
+
 ROLE_CALLBACKS = [
     "The {role} in you reads the room before the rest of you admits there is danger.",
     "Old habits from your life as a {role} rise through your hands, practical and unwelcome.",
@@ -207,6 +298,27 @@ ROLE_CALLBACKS = [
     "For a moment, the {role} returns: not as title, but as reflex.",
     "The scene asks for nerve, but your answer comes first from the {role}'s training.",
 ]
+
+ROLE_CALLBACKS_BY_ROLE = {
+    "cat": [
+        "Your whiskers read the narrow draft before your eyes settle on its source.",
+        "Every line of your shoulders coils low, weighing height, noise, and exit in a heartbeat.",
+        "You catch the faint change in scent beneath the rain long before a human would notice.",
+    ],
+    "astronaut": [
+        "Checklist discipline kicks in: seal integrity, tether line, oxygen margin, then curiosity.",
+        "Years of orbital training flatten the panic into cold, countable steps.",
+        "You read the shadows by light angle alone, measuring every risk against your suit clock.",
+    ],
+    "hacker": [
+        "You scan the room like a leaky network: open ports, blind arcs, and quiet choke points.",
+        "Your fingers twitch toward the deck edge, already mapping the easiest way to slip the trace.",
+    ],
+    "detective": [
+        "Habit takes over—you look for what's missing before you study what's right in front of you.",
+        "You clock the exits, the stains, and the alibis waiting to crack under one decent question.",
+    ],
+}
 
 WOUND_CALLBACKS = [
     "The old wound returns as a bodily fact: {wound}, carried under the ribs rather than in memory.",
@@ -290,6 +402,121 @@ MOTIFS = {
         'medium': "A streak of yellow streetlight catches the edge of a trenchcoat down the block.",
         'high': "The sharp metallic click of a revolver cocking echoes through the stairwell."
     }
+}
+
+MOTIF_VARIANTS = {
+    'broken_mirrors': {
+        'low': [
+            "A tiny shard of silvered glass catches the light in the dirt, reflecting a fractured sky.",
+            "Somewhere nearby, a hairline crack ticks quietly in cooling glass.",
+        ],
+        'medium': [
+            "Cracked glass fragments catch the light at your feet, showing your face split into unrecognizable halves.",
+            "A tarnished pane reflects a room a fraction of a second out of step with your movement.",
+        ],
+        'high': [
+            "A shattered mirror hangs askew nearby, its sharp shards shivering in the wind like a silent scream.",
+            "Every glint of broken glass feels like an eye blinking open in the dark.",
+        ],
+    },
+    'distant_bells': {
+        'low': [
+            "A faint, brass chime sounds from somewhere beyond the ridge, fading quickly.",
+            "Far off, a small bell answers the wind with a single hesitant brass note.",
+        ],
+        'medium': [
+            "The iron bell of a distant chapel tolls three slow, heavy strokes through the fog.",
+            "A muffled bronze chime rolls low across the ground, counting an hour no one asked for.",
+        ],
+        'high': [
+            "A deafening, rhythmic tolling echoes off the surrounding stone, filling the air with the taste of old bronze.",
+            "The bellhammer strikes again and again, deafening in its urgency, shaking dust from every ledge.",
+        ],
+    },
+    'black_dust': {
+        'low': [
+            "A fine layer of soot-like ash covers the nearby surfaces.",
+            "Dry cinders drift lazily across the ground, leaving faint grey seams.",
+        ],
+        'medium': [
+            "Black, soot-heavy residue pools in the deep hollows of the path.",
+            "Charcoal flecks cling to your sleeves, smelling faintly of damp hearth-fires.",
+        ],
+        'high': [
+            "A dark, choking smoke rises from the dry soil, smelling of ancient lightning.",
+            "Ash whorls upward in sharp gusts, turning every breath bitter.",
+        ],
+    },
+    'water_marks': {
+        'low': [
+            "A damp outline showing high-water levels stains the nearest vertical stone.",
+            "Pale salt rings trace where earlier tides once climbed and retreated.",
+        ],
+        'medium': [
+            "Cold moisture beads along the underside of the overhang, dripping in slow sequence.",
+            "Dark tide-lines cut across the timber lower than yesterday's rain should reach.",
+        ],
+        'high': [
+            "Water seeps directly from the dry grain of the wood, carrying the cold smell of old salt.",
+            "A steady hiss of rising damp turns every hollow underfoot slick and treacherous.",
+        ],
+    },
+    'cosmic_telemetry': {
+        'low': [
+            "A faint pulse of telemetry static hums through your headset audio, then settles.",
+            "Green status ticks scroll quietly across the corner of your visor display.",
+        ],
+        'medium': [
+            "The oxygen gauge flickers in the corner of your HUD, ticking against the cold vacuum.",
+            "An intermittent carrier wave chirps across the dead channel before slipping back to white noise.",
+        ],
+        'high': [
+            "A harsh warning chime blares inside your helmet, signaling critical atmospheric loss.",
+            "Red caution icons pulse across your faceplate as radiation readings spike.",
+        ],
+    },
+    'cyber_glitch': {
+        'low': [
+            "A faint chromatic fringe ripples across your optical feed before snapping clear.",
+            "Sub-audible carrier clicks tick softly along the edge of the local mesh.",
+        ],
+        'medium': [
+            "Sub-audible data carrier hum vibrates along your neural cables.",
+            "A ghosted packet header briefly tags your periphery before vanishing into noise.",
+        ],
+        'high': [
+            "Warning icons flash in scarlet across your vision as hostile ICE sweeps the subnet.",
+            "Heat rises behind your temple as counter-intrusion probes hammer the outer firewall.",
+        ],
+    },
+    'feline_scent': {
+        'low': [
+            "The scent of woodsmoke and damp stone drifts on the night air.",
+            "A cool breeze carries sharp notes of wet brick, moss, and distant kitchen grease.",
+        ],
+        'medium': [
+            "Whiskers twitch as a faint rustling stirs behind the wooden crates.",
+            "Two overlapping scent marks clash along the damp stone, one fresh enough to prickle.",
+        ],
+        'high': [
+            "A sharp, distant bark cuts through the fog, putting every claw on alert.",
+            "Every hair along your spine lifts as heavy footsteps scrape suddenly closer.",
+        ],
+    },
+    'noir_shadows': {
+        'low': [
+            "Rain taps a relentless rhythm against the dripping iron fire escape.",
+            "Yellow streetlamp glare stretches thin across the slick pavement.",
+        ],
+        'medium': [
+            "A streak of yellow streetlight catches the edge of a trenchcoat down the block.",
+            "Cigarette smoke hangs blue and stubborn beneath the awning light.",
+        ],
+        'high': [
+            "The sharp metallic click of a revolver cocking echoes through the stairwell.",
+            "Headlights sweep across the brick wall, pinning your shadow for one exposed second.",
+        ],
+    },
 }
 
 # Rich variant templates for the story beats. Keys are beats, values are lists of templates.

@@ -302,11 +302,14 @@ def _harvest_premise(opening):
         'murder': 'noun', 'alien': 'noun', 'blade': 'noun', 'knife': 'noun', 'sword': 'noun',
         'coven': 'noun', 'swamp': 'noun', 'ingredients': 'noun', 'ingredient': 'noun',
         'temple': 'noun', 'vault': 'noun', 'cyberdeck': 'noun', 'mainframe': 'noun',
+        'collector': 'noun', 'caravan': 'noun', 'food': 'noun', 'water': 'noun',
+        'alleyway': 'noun', 'orbit': 'noun', 'jupiter': 'noun', 'europa': 'noun',
+        'array': 'noun', 'solar': 'adj', 'tether': 'noun',
         'frost-bitten': 'adj', 'war-torn': 'adj', 'stolen': 'adj', 'stranded': 'adj', 'drowned': 'adj',
         'disgraced': 'adj', 'vanished': 'adj', 'plague': 'adj', 'inland': 'adj',
         'rainy': 'adj', 'cyberpunk': 'adj', 'evil': 'adj', 'lost': 'adj', 'dark': 'adj',
         'ancient': 'adj', 'red': 'adj', 'neon': 'adj', 'cold': 'adj', 'mysterious': 'adj',
-        'forbidden': 'adj', 'exiled': 'adj',
+        'forbidden': 'adj', 'exiled': 'adj', 'slicked': 'adj', 'murdered': 'adj', 'rain-slicked': 'adj',
         'looking': 'verb', 'searching': 'verb', 'searches': 'verb', 'carrying': 'verb', 'crosses': 'verb',
         'follows': 'verb', 'walks': 'verb', 'enters': 'verb', 'trying': 'verb', 'expose': 'verb',
         'investigating': 'verb', 'seeking': 'verb', 'fleeing': 'verb', 'hunting': 'verb', 'tracking': 'verb',
@@ -391,8 +394,127 @@ def _is_npc_in_scene(state, beat, prev_beat):
         return False
     return True
 
+def _npc_short_name(name):
+    """Return an NPC's display name without trailing ', role/title' metadata."""
+    text = str(name or 'the stranger').strip()
+    return text.split(',')[0].strip() or 'the stranger'
+
+def _strip_leading_the(text):
+    """Strip a single leading 'the ' so templates can safely prepend 'The '."""
+    return re.sub(r'^the\s+', '', str(text or '').strip(), flags=re.I)
+
+def _cap_first(text):
+    t = str(text or '').strip()
+    return t[0].upper() + t[1:] if t else ''
+
+def _a_or_an(phrase):
+    word = str(phrase or '').strip().lower()
+    if not word:
+        return 'a'
+    if word.startswith(('honest', 'hour', 'heir', 'honor')):
+        return 'an'
+    if word.startswith(('uni', 'use', 'eu', 'one')):
+        return 'a'
+    return 'an' if word[0] in 'aeiou' else 'a'
+
+def _is_plural_subject(subject):
+    """Heuristic plural check for factions, items, and noun phrases."""
+    s = str(subject or '').strip().lower()
+    if not s:
+        return False
+    # Collective/organization nouns ending in s that act singular are rare here; check last word.
+    words = s.replace('-', ' ').split()
+    last = words[-1] if words else s
+    if last in ('men', 'women', 'people', 'police', 'enforcers', 'scavengers', 'smugglers',
+                'pilgrims', 'gravewardens', 'detectives', 'officials', 'investigators',
+                'wardens', 'vigilants', 'looters', 'scouts', 'guides', 'rebels', 'marshals',
+                'keepers', 'bannermen', 'miners', 'instincts', 'notes', 'maps', 'signs',
+                'marks', 'remains', 'supplies', 'tracks', 'rumors', 'rumours', 'controls',
+                'readings', 'documents', 'keys', 'goggles', 'herbs', 'charms', 'relics',
+                'ingredients', 'tenders', 'locals', 'strays', 'runners', 'hounds', 'watchers'):
+        return True
+    if last.endswith('s') and not last.endswith(('ss', 'us', 'is', 'os', 'as')):
+        return True
+    return False
+
+def _verb_agree(subject, singular, plural):
+    return plural if _is_plural_subject(subject) else singular
+
+def _clean_action_clause(action):
+    """Turn a player action into a clean infinitive/gerund-safe clause with no dangling punctuation."""
+    raw = str(action or 'look around').strip().rstrip('.!?;:,')
+    # Remove NPC ", role/title" suffixes inside quoted choice buttons.
+    raw = re.sub(r',\s+(?:senior advisor|damaged station android|surviving shuttle pilot|'
+                 r'automated comm beacon|autonomous exploratory probe|cynical precinct cop|'
+                 r'nervous heiress|dockside informant|scarred territory rival|friendly bread-thrower|'
+                 r'chained alley dog|renegade netrunner|back-alley ripperdoc|corporate syndicate fixer|'
+                 r'the [a-z -]+)', '', raw, flags=re.I)
+    raw = re.sub(r'^(to\s+|you\s+)', '', raw.strip(), flags=re.I)
+    raw = re.sub(r'\s+', ' ', raw).strip()
+    # Stop cleanly before subordinate clauses so phrases never end mid-thought
+    clause_split = re.split(r'\s+(?:what|while|until|before|whether|regarding|because)\b', raw, maxsplit=1, flags=re.I)
+    if clause_split and len(clause_split[0].split()) >= 2:
+        raw = clause_split[0].strip()
+    if len(raw) > 44:
+        words = raw.split()
+        kept = []
+        length = 0
+        for w in words:
+            if length + len(w) + (1 if kept else 0) > 42 and len(kept) >= 3:
+                break
+            kept.append(w)
+            length += len(w) + (1 if len(kept) > 1 else 0)
+        raw = ' '.join(kept)
+    # Strip trailing stop/preposition/article/conjunction words and punctuation.
+    raw = raw.rstrip(',;:- ')
+    trailing_re = re.compile(r'\s+(?:at|in|on|with|to|from|by|for|of|the|a|an|and|or|before|while|until|about|what|that|whether|into|over|under|near)\s*$', re.I)
+    for _ in range(3):
+        next_raw = trailing_re.sub('', raw).rstrip(',;:- ')
+        if next_raw == raw:
+            break
+        raw = next_raw
+    if raw:
+        first_word = raw.split()[0]
+        if first_word.lower() in {
+            'study', 'ask', 'watch', 'offer', 'search', 'check', 'mark', 'leave',
+            'use', 'rely', 'count', 'listen', 'prepare', 'press', 'scan', 'dust',
+            'sniff', 'measure', 'record', 'decide', 'compare', 'break', 'hold',
+            'turn', 'force', 'read', 'scout', 'examine', 'slip', 'chart', 'log',
+            'secure', 'conserve', 'inquire', 'seal', 'plot', 'probe', 'kill',
+            'trace', 'step', 'focus', 'follow', 'attempt', 'address', 'ride',
+            'look', 'talk', 'speak', 'inspect', 'open', 'cross', 'move', 'walk',
+            'run', 'hide', 'wait', 'take', 'climb', 'enter', 'flee', 'attack',
+        }:
+            raw = raw[0].lower() + raw[1:]
+    return raw or 'look around'
+
+def _pick_premise_target(state):
+    """Return the best concrete target noun from the opening premise (never the role/location/adjective)."""
+    harvest = state.get('opening_keywords_harvest', {})
+    nouns = harvest.get('nouns', [])
+    role = (state.get('player_role') or '').lower()
+    loc = (state.get('location') or '').lower()
+    loc_words = set(loc.split())
+    bad = {
+        'disgraced', 'slicked', 'rain-slicked', 'frost-bitten', 'war-torn', 'vanished',
+        'drowned', 'stolen', 'stranded', 'rainy', 'dark', 'lost', 'ancient', 'forbidden',
+        'exiled', 'murdered', 'broken', 'cold', 'neon', 'cyberpunk', 'orbital', 'looking',
+        'searching', 'prowling', 'carrying', 'trying', 'into', 'with', 'from',
+    }
+    candidates = [
+        n for n in nouns
+        if n.lower() != role and n.lower() != loc and n.lower() not in loc_words and n.lower() not in bad
+    ]
+    if not candidates:
+        candidates = [n for n in nouns if n.lower() != role and n.lower() not in bad]
+    # Prefer curated premise nouns or person/place nouns.
+    for n in reversed(candidates):
+        if n in PREMISE_NOUN_PHRASING or n in PERSON_NOUNS or n in ('oxygen', 'cure', 'food', 'water', 'documents', 'collector', 'sister', 'brother', 'mother', 'father', 'city', 'mars', 'jupiter', 'europa'):
+            return n
+    return candidates[-1] if candidates else ''
+
 def _get_motif_text(state):
-    """Select and returns visual motif description scaled to current tension."""
+    """Select and return a tension-scaled visual motif with anti-repetition."""
     motif_name = state.setdefault('active_motif', None)
     if not motif_name:
         genre_motifs = {
@@ -406,9 +528,12 @@ def _get_motif_text(state):
         }
         motif_name = genre_motifs.get(state.get('genre', 'fantasy'), 'distant_bells')
         state['active_motif'] = motif_name
-        
+
     tension = state.get('tension', 0.5)
     level = 'low' if tension < 0.4 else 'medium' if tension < 0.72 else 'high'
+    variants = MOTIF_VARIANTS.get(motif_name, {}).get(level)
+    if variants:
+        return _pick(variants, f'motif_{motif_name}_{level}')
     return MOTIFS.get(motif_name, MOTIFS['distant_bells'])[level]
 
 PERSON_NOUNS = {
@@ -476,7 +601,14 @@ def _get_natural_revisit_sentence(state, ctx):
     if loc in flags.get('doors_opened', []):
         return f"The forced lock at the {loc} hangs broken, swinging slowly under the {ctx['weather']}."
     if loc in flags.get('secrets_discovered', []):
-        return f"The translation marks you carved into the {ctx['object']} remain legible in the {ctx['weather']}."
+        genre = state.get('genre', 'fantasy')
+        if genre == 'scifi':
+            return f"The diagnostics you logged at the {loc} still flicker faintly beneath the {ctx['weather']}."
+        if genre == 'feline':
+            return f"Your own faint scent along the {loc} still holds beneath the {ctx['weather']}."
+        if genre == 'mystery':
+            return f"The chalk marks and scuff lines you left at the {loc} are still there under the {ctx['weather']}."
+        return f"The marks you left near the {ctx['object']} remain legible in the {ctx['weather']}."
         
     # Query MemoryGraph events for location
     events = [e for e in ns.memory.memory.get('events', []) if e.get('location') == loc]
@@ -487,23 +619,15 @@ def _get_natural_revisit_sentence(state, ctx):
     return f"The path through the {loc} bears the familiar patterns of your prior crossing. This is your visit number {visits}."
 
 def _npc_dialogue_line_adaptive(state, npc_record, ctx):
-    """Adapt NPC dialogue lines based on player drives, character stats, and history."""
+    """Adapt NPC dialogue lines based on player drives, character stats, history, and genre."""
     dominant = state.get('dominant_behavior') or 'explore'
-    name = npc_record['name'].split(',')[0]
+    name = _npc_short_name(npc_record['name'])
     genre = state.get('genre', 'fantasy')
-    
-    # 1. Check premise-matched lore pack dialogue templates
-    lore = LoreManager.detect_lore_pack(state.get('opening', '') + ' ' + genre)
-    if lore and lore.get('dialogue_templates'):
-        tmpl = random.choice(lore['dialogue_templates'])
-        try:
-            return tmpl.format(name=name, faction=ctx.get('faction', 'the authorities'), location=ctx.get('location', 'this sector'))
-        except Exception:
-            pass
+    relationship = npc_record.get('relationship', 'neutral')
 
-    # 2. Check for active rumors
+    # 1. Check for active rumors before falling back to templates
     rumours = list(state.get('rumour_state', {}).values())
-    if rumours and random.random() < 0.4:
+    if rumours and genre != 'feline' and random.random() < 0.32:
         r = random.choice(rumours)
         r_text = r['text'] if isinstance(r, dict) else r
         r_clean = r_text.strip().rstrip('.')
@@ -511,10 +635,32 @@ def _npc_dialogue_line_adaptive(state, npc_record, ctx):
             r_clean = r_clean[14:]
         elif r_clean.lower().startswith("they say "):
             r_clean = r_clean[9:]
-        return f"\"I've heard talk on the frequency,\" {name} murmurs. \"They say that {r_clean}. Keep that in mind.\""
+        if r_clean and r_clean[0].isupper() and r_clean.split()[0] in ('Someone', 'The', 'A', 'An', 'Rumors', 'Guards'):
+            r_clean = r_clean[0].lower() + r_clean[1:]
+        return f"\"I've heard talk,\" {name} murmurs. \"They say {r_clean}. Keep that in mind.\""
+
+    # 2. Check premise-matched lore pack dialogue templates (with anti-repetition)
+    lore = LoreManager.detect_lore_pack(state.get('opening', '') + ' ' + genre)
+    if lore and lore.get('dialogue_templates'):
+        templates = lore['dialogue_templates']
+        tmpl = _pick(templates, f"lore_dlg_{lore.get('genre_id', genre)}")
+        try:
+            rendered = tmpl.format(
+                name=name,
+                faction=ctx.get('faction', 'the authorities'),
+                location=ctx.get('location', 'this sector')
+            )
+            # Only use template if it doesn't leak a different hardcoded character or bad prefix
+            if rendered and rendered != state.get('_last_dialogue_line'):
+                state['_last_dialogue_line'] = rendered
+                return rendered
+        except Exception:
+            pass
 
     # 3. Genre-specific dialogue safeguards
     if genre == 'scifi':
+        if relationship == 'hostile':
+            return f"\"Keep your thruster plumes off my vector,\" {name} warns over the comms. \"One bad burn and you're drift.\""
         if dominant == 'aggressive':
             return f"\"Life-support readouts are erratic,\" {name} warns over the comms. \"Conserve your thruster fuel.\""
         if dominant == 'cautious':
@@ -527,34 +673,47 @@ def _npc_dialogue_line_adaptive(state, npc_record, ctx):
         return f"\"Keep your optical feed clear,\" {name} transmits. \"Surveillance drones are tracking this subnet.\""
 
     if genre == 'feline':
-        return f"{name} watches with unblinking eyes, ears pivoting sharply toward the distant sounds of the alley."
+        return _pick([
+            f"{name} watches with unblinking eyes, ears pivoting sharply toward the distant sounds of the lane.",
+            f"{name} lowers its shoulders a fraction, weighing the narrow space between you and the wet wall.",
+            f"A quick flick of {name}'s attention tracks a stray gust rattling along the drainpipe.",
+        ], 'feline_npc_react')
+
+    if genre == 'mystery':
+        if relationship == 'hostile':
+            return f"\"You're asking questions that buy hospital beds,\" {name} says flatly. \"Turn around while the rain still hides you.\""
+        return _pick([
+            f"\"Funny how everyone's story gets cleaner after midnight,\" {name} says. \"What did you find at the {ctx.get('location', 'scene')}?\"",
+            f"\"Keep your voice down,\" {name} mutters. \"Walls around here take notes for the wrong people.\"",
+        ], 'noir_npc_react')
 
     stats = state.get('character', {}).get('stats', {})
-    if stats.get('Lore', 0) >= 4 and random.random() < 0.5 and genre == 'fantasy':
-        return f"\"I see the ink of the Accord on your fingers,\" {name} says. \"You know what history we are repeating.\""
+    if stats.get('Lore', 0) >= 4 and random.random() < 0.45 and genre == 'fantasy':
+        return f"\"I see the ink of old archives on your fingers,\" {name} says. \"You know what history we are repeating.\""
     if stats.get('Cunning', 0) >= 4 and dominant == 'cautious':
         return f"\"You tread like someone who has counted the exits already,\" {name} whispers. \"Keep that silence.\""
-        
-    relationship = npc_record.get('relationship', 'neutral')
+
     if relationship == 'hostile':
         if dominant == 'aggressive':
-            return f"\"Step any closer, and the {ctx.get('faction', 'guards')} will finish you at the {ctx.get('location', 'gates')}.\""
+            faction = ctx.get('faction', 'guards')
+            return f"\"Step any closer, and {faction} will finish you at the {ctx.get('location', 'gates')}.\""
         return f"\"I know what follows you,\" {name} says. \"Do not bring it near me.\""
-        
+
     if relationship == 'ally':
         if dominant == 'social':
             return f"\"The crossing has been harsh, but your name carries some warmth here,\" {name} says."
         return f"\"I kept one answer back for you,\" {name} says. \"It may cost us both.\""
-        
+
     if dominant == 'aggressive':
         if genre == 'fantasy':
-            return f"\"You carry old weather and new steel, traveller,\" {name} warns. \"The {ctx.get('faction', 'patrol')} are watching.\""
+            faction = ctx.get('faction', 'the patrol')
+            return f"\"You carry old weather and new steel, traveller,\" {name} warns. \"{_cap_first(faction)} {_verb_agree(faction, 'is', 'are')} watching.\""
         return f"\"Your stance says you expect trouble,\" {name} says. \"Be careful what you provoke here.\""
     if dominant == 'social':
         return f"\"A shared word costs nothing,\" {name} says. \"What does your scouting report claim about the {ctx.get('location', 'area')}?\""
     if dominant == 'cautious':
         return f"\"Keep low. The {ctx.get('location', 'place')} carries sound straight to {ctx.get('faction', 'observers')}.\""
-        
+
     return f"\"Tell me what you noticed at the {ctx.get('location', 'area')}, not what you hoped to find.\""
 
 def _render_prose_template(state, template, ctx):
@@ -659,7 +818,8 @@ def _generate_choices_premise_aware(state, beat, choices, ctx):
 
     # 2. Add thread-advancement choices if active
     if top_thread:
-        thread_choice = f"Focus on your main goal: {top_thread['description']} at the {ctx.get('location')}"
+        thread_desc = top_thread['description'].strip().rstrip('.')
+        thread_choice = f"Follow the thread to {thread_desc[0].lower() + thread_desc[1:]} at the {ctx.get('location')}"
         if thread_choice not in choices:
             choices.append(thread_choice)
 
@@ -667,7 +827,7 @@ def _generate_choices_premise_aware(state, beat, choices, ctx):
     npc = ctx.get('npc')
     loc = ctx.get('location', '')
     if npc:
-        npc_name = npc['name'].split(',')[0]
+        npc_name = _npc_short_name(npc['name'])
         debts = ns.entities.get_edges(source='player', target=npc['name'], edge_type='debt')
         if debts and beat == 'encounter':
             debt_choice = f"Address the debt you owe {npc_name} in exchange for local path secrets"
@@ -678,40 +838,42 @@ def _generate_choices_premise_aware(state, beat, choices, ctx):
     if faction:
         grudges = ns.entities.get_edges(source='player', target=faction, edge_type='grudge')
         if grudges and beat in ('encounter', 'conflict'):
-            grudge_choice = f"Attempt to negotiate a truce and defuse the grudge with the {faction}"
+            grudge_choice = f"Attempt to negotiate a truce and defuse the grudge with {faction}"
             if grudge_choice not in choices:
                 choices.append(grudge_choice)
 
-    # 4. Standard premise-aligned custom choice injection (existing logic)
+    # 4. Standard premise-aligned custom choice injection
     harvest = state.get('opening_keywords_harvest', {})
     nouns = harvest.get('nouns', [])
     role = state.get('player_role')
     desc_nouns = [n for n in nouns if n != role]
-    
+
     if not desc_nouns:
         return choices
-        
+
     target_noun = desc_nouns[-1]
-    adjectives = harvest.get('adjectives', [])
-    npc_name = npc['name'].split(',')[0] if npc else "the stranger"
-    
-    category = 'object' # default fallback
+    adjectives = [
+        a for a in harvest.get('adjectives', [])
+        if a.lower() not in ('disgraced', 'slicked', 'rain-slicked', 'murdered', 'stranded', 'looking', 'searching')
+    ]
+    npc_name = _npc_short_name(npc['name']) if npc else "the stranger"
+
+    category = 'object'
     if target_noun in PREMISE_NOUN_PHRASING:
         category = PREMISE_NOUN_PHRASING[target_noun][1]
     elif target_noun in PERSON_NOUNS:
         category = 'person'
     elif target_noun in PLACE_NOUNS:
         category = 'place'
-        
+
     if target_noun in PREMISE_NOUN_PHRASING:
         phrased = PREMISE_NOUN_PHRASING[target_noun][0]
     elif category == 'person':
         phrased = f"your {target_noun}"
+    elif adjectives and adjectives[0].lower() not in target_noun.lower():
+        phrased = f"the {adjectives[0]} {target_noun}"
     else:
-        if adjectives:
-            phrased = f"the {adjectives[0]} {target_noun}"
-        else:
-            phrased = f"the {target_noun}"
+        phrased = f"the {target_noun}"
             
     custom_choice = None
     if category == 'person':
@@ -853,20 +1015,32 @@ GENRE_FACTIONS = {
         'tomb looters', 'frontier scouts', 'jungle guides',
         'salvage crew', 'mercenary patrol',
     ],
+    'feline': [
+        'the ginger tom pack', 'the market strays', 'the butcher yard hounds',
+        'the dockside gulls', 'the bakery crew', 'the night watchmen',
+    ],
+    'cyberpunk': [
+        'the Megacorp Security', 'street netrunners', 'the dockside fixers',
+        'black-market ripperdocs', 'the precinct drone unit', 'the syndicate couriers',
+    ],
 }
 
 GENRE_REGION_PREFIXES = {
     'scifi': ['Neo', 'Ares', 'Cyber', 'Nova', 'Titan', 'Apex', 'Aegis', 'Vektor', 'Nexus', 'Helios'],
+    'cyberpunk': ['Neo', 'Kowloon', 'Shibuya', 'Chrome', 'Vektor', 'Null', 'Hex', 'Cobalt'],
     'mystery': ['West', 'East', 'Cobble', 'Lower', 'High', 'Old', 'Black', 'River', 'Iron', 'Cross'],
     'horror': ['Mourn', 'Gloom', 'Carrion', 'Ashen', 'Blight', 'Dread', 'Grim', 'Wither', 'Hollow', 'Silent'],
     'adventure': ['Sunken', 'Emerald', 'Serpent', 'Golden', 'Skeleton', 'Wild', 'Coral', 'Thunder', 'Storm', 'Amber'],
+    'feline': ['Butcher', 'Baker', 'Lantern', 'Gutter', 'Copper', 'Market', 'Cellar', 'Chimney'],
 }
 
 GENRE_REGION_SUFFIXES = {
     'scifi': [' Prime', ' Sector', ' Station', ' Basin', ' Reach', ' Bay', ' Complex', ' Sprawl', ' Hub', ' Colony'],
+    'cyberpunk': [' Ward', ' Stack', ' Sector', ' Grid', ' Strip', ' Level', ' Node', ' Sprawl'],
     'mystery': [' Ward', ' Port', ' Hill', ' Docks', ' Street', ' District', ' Quarter', ' End', ' Alley', ' Gate'],
-    'horror': [' Barrow', ' Crypt', ' Trench', ' Moor', ' Vale', ' Asylum', ' Asylum', ' Hollow', ' Marsh', ' Yard'],
+    'horror': [' Barrow', ' Crypt', ' Trench', ' Moor', ' Vale', ' Asylum', ' Hollow', ' Marsh', ' Yard'],
     'adventure': [' Coast', ' Reach', ' Isle', ' Peak', ' Cay', ' Valley', ' Ridge', ' Narrows', ' Reef', ' Pass'],
+    'feline': [' Alley', ' Court', ' Lane', ' Yard', ' Row', ' Roofs', ' Steps', ' Mews'],
 }
 
 GENRE_REGION_GEOGRAPHY = {
@@ -876,6 +1050,11 @@ GENRE_REGION_GEOGRAPHY = {
         'sprawling neon industrial sector connected by skywalks',
         'subterranean mining facility cutting through frozen permafrost',
         'tangled mag-lev conduits above the lower city',
+    ],
+    'cyberpunk': [
+        'rain-slicked concrete corridors beneath flickering holographic signs',
+        'cramped back-alley clinics humming with jury-rigged fiber racks',
+        'stacked transit walkways buzzing above flooded drainage streets',
     ],
     'mystery': [
         'gaslit cobblestone alleys shrouded in cold river mist',
@@ -896,6 +1075,19 @@ GENRE_REGION_GEOGRAPHY = {
         'wind-swept sandstone ridges overlooking ancient canyon gorges',
         'mist-veiled mountain passes flanked by sheer granite spires',
     ],
+    'feline': [
+        'narrow brick passages stacked with damp fish crates and tilted tins',
+        'slanted zinc rooftops linked by warm chimney stacks and clotheslines',
+        'quiet stone courtyards tucked behind bolted bakery and cellar doors',
+    ],
+}
+
+GENRE_WEATHER = {
+    'scifi': ['solar glare', 'micrometeor static', 'thin frost haze', 'vacuum stillness', 'radiation static', 'cold recycled draft'],
+    'cyberpunk': ['acid drizzle', 'humid neon haze', 'warm vent steam', 'hard city rain', 'static fog'],
+    'feline': ['light drizzle', 'damp breeze', 'cool night air', 'thin mist', 'chimney haze'],
+    'mystery': ['cold drizzle', 'river fog', 'steady rain', 'damp wind', 'heavy overcast'],
+    'horror': ['clammy fog', 'dead calm', 'biting damp', 'distant thunder', 'freezing draft'],
 }
 
 REGION_PREFIXES = ['Veld', 'Mourn', 'Ash', 'Grey', 'Red', 'Elder', 'Hollow', 'Witch', 'Dawn', 'Fen']
@@ -1320,6 +1512,15 @@ def _recast_to_second_person(opening):
             rest = re.sub(r"\bseeks\b", "seeking", rest, flags=re.I)
             rest = re.sub(r"\btravels\b", "travelling", rest, flags=re.I)
             rest = re.sub(r"\bescapes\b", "escaping", rest, flags=re.I)
+            rest = re.sub(r"\binvestigates\b", "investigating", rest, flags=re.I)
+            rest = re.sub(r"\bhides\b", "hiding", rest, flags=re.I)
+            rest = re.sub(r"\bwatches\b", "watching", rest, flags=re.I)
+            rest = re.sub(r"\bguards\b", "guarding", rest, flags=re.I)
+            rest = re.sub(r"\btracks\b", "tracking", rest, flags=re.I)
+            rest = re.sub(r"\bchases\b", "chasing", rest, flags=re.I)
+            rest = re.sub(r"\bprowls\b", "prowling", rest, flags=re.I)
+            rest = re.sub(r"\bwanders\b", "wandering", rest, flags=re.I)
+            rest = re.sub(r"\bdefends\b", "defending", rest, flags=re.I)
             rest = re.sub(r"\bhis\b", "your", rest, flags=re.I)
             rest = re.sub(r"\bher\b", "your", rest, flags=re.I)
             rest = re.sub(r"\bits\b", "your", rest, flags=re.I)
@@ -1350,7 +1551,8 @@ def _identity_callback_sentence(state):
     phase = state.get('arc_phase', 'setup')
     parts = []
     if turn and turn % 4 == 0 and 'ROLE_CALLBACKS' in globals():
-        parts.append(_pick(ROLE_CALLBACKS, 'role_cb').format(role=role))
+        role_pool = globals().get('ROLE_CALLBACKS_BY_ROLE', {}).get(role) or ROLE_CALLBACKS
+        parts.append(_pick(role_pool, f'role_cb_{role}').format(role=role))
     if (tension > 0.72 or phase == 'climax') and 'DRIVE_CALLBACKS' in globals():
         parts.append(_pick(DRIVE_CALLBACKS, 'drive_cb').format(drive=drive))
     if turn and turn % 8 == 0 and 'WOUND_CALLBACKS' in globals():
@@ -1442,20 +1644,40 @@ def _scene_context(state, beat=None, intent=None, action=None):
 
 def _scene_features(location, description, action_terms, category):
     """Pick concrete scene nouns from the actual location, description, and action."""
+    adjective_skip = {
+        'orbital', 'rainy', 'neon', 'drowned', 'frost-bitten', 'war-torn',
+        'stolen', 'stranded', 'disgraced', 'vanished', 'plague', 'inland',
+        'evil', 'lost', 'dark', 'ancient', 'red', 'cold', 'mysterious',
+        'heavy', 'silent', 'black', 'narrow', 'deep', 'ruined', 'cracked',
+        'wet', 'broken', 'old', 'quiet', 'still', 'sour', 'thin', 'hard',
+        'slicked', 'murdered', 'empty', 'dusty', 'abandoned', 'derelict',
+        'frozen', 'damp', 'shadowed', 'cramped', 'foggy', 'bright', 'huge',
+        'slick', 'distant', 'recent', 'local', 'warm', 'cool', 'fresh',
+        'mangrove', 'sunken', 'living', 'petrified', 'mirror', 'iron',
+        'crystal', 'wailing', 'pressurized', 'subterranean', 'fractured',
+        'solar', 'lunar', 'martian', 'cosmic', 'quantum', 'cyber', 'overgrown', 'titanium',
+    }
+    loc_words = set(re.findall(r'[a-zA-Z]+', (location or '').lower()))
     features = []
-    source = f"{location} {description}"
-    for word in _extract_keywords(source):
-        if word not in features:
+    # Prefer concrete nouns from description first, then location head noun, then action terms.
+    for word in _extract_keywords(description):
+        wl = word.lower()
+        if wl not in features and wl not in adjective_skip and wl not in loc_words:
+            features.append(word)
+    for word in _extract_keywords(location):
+        wl = word.lower()
+        if wl not in features and wl not in adjective_skip:
             features.append(word)
     for term in action_terms:
-        if term not in features:
+        tl = term.lower()
+        if tl not in features and tl not in adjective_skip:
             features.append(term)
     category_features = {
         'road': ['milestone', 'ruts', 'ditch'],
-        'settlement': ['threshold', 'window', 'market'],
-        'ruin': ['lintel', 'floor', 'old marks'],
-        'wilderness': ['track', 'tree line', 'mud'],
-        'interior': ['door', 'hearth', 'floorboards'],
+        'settlement': ['threshold', 'window', 'wall'],
+        'ruin': ['lintel', 'stonework', 'archway'],
+        'wilderness': ['track', 'tree line', 'ground'],
+        'interior': ['door', 'wall', 'floorboards'],
     }
     for feature in category_features.get(category, ['track', 'threshold']):
         if feature not in features:
@@ -1628,10 +1850,39 @@ def _fallback_choices(ctx):
     role = ctx['role']
     faction = ctx['faction']
     region = ctx['region']
+    tool = ROLE_ITEM_OR_TOOL.get(role, 'instincts')
+    if role == 'cat':
+        return [
+            f"Study the {obj} at the {loc} with sharp feline focus",
+            f"Slip quietly past the {loc} before {faction} spot you",
+            f"Test the wind at the {loc} for scents drifting from {region}",
+            f"Watch from high cover at the {loc} before stepping closer",
+        ]
+    if role in ('astronaut', 'pilot', 'engineer'):
+        return [
+            f"Check the {obj} at the {loc} using your {tool}",
+            f"Chart a safe vector through the {loc} before {faction} intercept you",
+            f"Log the conditions at the {loc} against your readings for {region}",
+            f"Secure your position at the {loc} and conserve reserves",
+        ]
+    if role in ('hacker',):
+        return [
+            f"Probe the {obj} at the {loc} with your {tool}",
+            f"Slip past the {loc} before {faction} flag your trace",
+            f"Cross-check the signal at the {loc} against {region} traffic",
+            f"Kill the light at the {loc} and watch who moves first",
+        ]
+    if role in ('detective',):
+        return [
+            f"Examine the {obj} at the {loc} for what someone tried to hide",
+            f"Trace the exits around the {loc} before {faction} close in",
+            f"Cross-check the {loc} against your notes on {region}",
+            f"Step back into cover at the {loc} and wait to see who turns up",
+        ]
     return [
         f"Use your {role}'s eye to read the {obj} at the {loc}",
-        f"Mark the safest line through the {loc} before {faction} notices",
-        f"Compare the {loc} against what your map claims about {region}",
+        f"Mark the safest line through the {loc} before {faction} {_verb_agree(faction, 'notices', 'notice')}",
+        f"Compare the {loc} against what your {tool} tells you about {region}",
         f"Leave a sign at the {loc} so this mistake is not repeated",
     ]
 
@@ -1652,14 +1903,20 @@ def compose_paragraph(state, beat, intent, action):
 def _compose_richer_scene(state, ctx, beat, intent, action):
     ctx = LoreManager.enrich_scene_context(state, ctx)
     loc = ctx['location']
-    desc = ctx.get('lore_environment') or ctx['description']
-    feature = ctx['features'][0] if ctx['features'] else ctx['object']
+    # Always ground the scene in its actual location description so rooms never teleport.
+    desc = ctx['description']
+    lore_sensory = ctx.get('lore_sensory', '')
+    lore_hazard = ctx.get('lore_hazard', '')
+    loc_words = set(re.findall(r'[a-zA-Z]+', loc.lower()))
+    feature = next((f for f in ctx.get('features', []) if f.lower() not in loc_words), None) or (ctx['features'][0] if ctx.get('features') else ctx['object'])
     obj = ctx['object']
     weather = ctx['weather']
     faction = ctx['faction']
+    faction_cap = _cap_first(faction)
+    faction_verb_care = _verb_agree(faction, 'is sure to care', 'would care')
     region = ctx['region']
     role = ctx.get('role', 'wanderer')
-    action_text = (action or 'look around').strip().rstrip('.')
+    genre = state.get('genre', 'fantasy')
     turn = state.get('turn', 1)
     phase = state.get('arc_phase', 'setup')
 
@@ -1674,115 +1931,172 @@ def _compose_richer_scene(state, ctx, beat, intent, action):
 
     openings = {
         'explore': [
-            f"You scan the immediate ground at the {loc}, parsing {desc} for details that don't match the background.",
-            f"You test your footing at the {loc}, letting your senses adjust to the shifting {weather}.",
-            f"Under the {weather}, the {loc} presents a sharp contrast: {desc}, dominated by {feature}.",
-            f"You move cautiously through the {loc}, refusing to accept the quiet at face value.",
+            f"You scan the immediate ground at the {loc}, reading {desc} for anything out of place.",
+            f"You test your footing at the {loc}, letting your senses settle into the {weather}.",
+            f"Under {weather}, the {loc} holds its quiet tension: {desc}, with the {feature} drawing your eye.",
+            f"You move carefully through the {loc}, unwilling to take its stillness at face value.",
+            f"Around the {feature}, the {loc} feels staged—every surface of {desc} waiting to be read.",
         ],
         'cautious': [
-            f"Keeping to the shadows of the {loc}, you track the sightlines around {feature}.",
-            f"You advance with measured steps across {desc}, checking for observers or concealed ambushes.",
-            f"You hold still at the {loc}, letting the ambient sounds of {weather} filter past your focus.",
+            f"Keeping low along the edges of the {loc}, you trace the sightlines around the {feature}.",
+            f"You advance with measured steps across {desc}, watching for anyone who moved here first.",
+            f"You hold still at the {loc}, letting the {weather} wash over you until the quiet sorts itself out.",
+            f"Every breath stays measured as you ease past the {feature} inside the {loc}.",
         ],
         'social': [
-            f"Your voice cuts through the {weather} around the {loc}, seeking an answer from whoever watches.",
-            f"You step into the open near {feature}, projecting deliberate calm across the {loc}.",
-            f"You make your presence known at the {loc}, reading the space for how {faction} responds.",
+            f"Your voice cuts through the {weather} at the {loc}, pitched just loud enough for whoever is listening.",
+            f"You step into the open near the {feature}, keeping your posture deliberate across the {loc}.",
+            f"You make your presence plain at the {loc}, watching to see how {faction} {_verb_agree(faction, 'answers', 'answer')}.",
         ],
         'aggressive': [
-            f"You seize the initiative at the {loc}, putting direct pressure on {feature}.",
-            f"Restraint gives way to decisive action as you take commanding position at the {loc}.",
-            f"You close the distance across {desc}, daring anything in the {loc} to bar your path.",
+            f"You seize the initiative at the {loc}, forcing direct pressure toward the {feature}.",
+            f"Restraint drops away as you claim the harder ground inside the {loc}.",
+            f"You close the distance across {desc}, daring anything in the {loc} to hold its line.",
         ],
         'move': [
-            f"Leaving the immediate threshold of the {loc} behind, you push into the open line across {desc}.",
-            f"You stay in motion through {desc}, keeping {feature} between yourself and potential pursuit.",
-            f"The route through the {loc} narrows, carrying you forward under the {weather}.",
+            f"Leaving the threshold of the {loc} behind, you push along the open line across {desc}.",
+            f"You keep moving through {desc}, putting the {feature} between yourself and whatever trails you.",
+            f"The path through the {loc} narrows under {weather}, leaving less room for hesitation.",
         ],
         'use_item': [
-            f"You bring your {obj} to bear at the {loc}, using its specific properties against {feature}.",
-            f"The weight of the {obj} in your grip changes how you approach the problem at the {loc}.",
-            f"Putting your gear to practical use, you employ the {obj} to clear a path through {desc}.",
+            f"You bring your {obj} into play at the {loc}, testing what it changes against the {feature}.",
+            f"The weight of the {obj} in your hand reshapes how you read the {loc}.",
+            f"Putting your gear to work, you turn the {obj} toward the nearest obstacle across {desc}.",
         ],
     }
 
-    concise_action = (action or 'look around').strip().rstrip('.')
-    concise_action = re.sub(r'^(to\s+|you\s+)', '', concise_action.lower())
-    if len(concise_action) > 35:
-        words = concise_action.split()
-        concise_action = ' '.join(words[:4])
-    concise_action = re.sub(r'\s+(at|in|on|with|to|from|by|for|of|the|a|an)\s*$', '', concise_action)
-
+    concise_action = _clean_action_clause(action)
     action_variants = [
-        f"Your decision to {concise_action} shifts the immediate momentum at the {loc}.",
-        f"Carrying out your intent to {concise_action}, you force the scene to yield a concrete response.",
-        f"As you {concise_action}, an overlooked detail near {feature} comes into sharp focus.",
-        f"You commit to {concise_action}; the tension around {feature} adjusts in your favor.",
-        f"Taking the initiative to {concise_action}, you establish control over the immediate ground.",
+        f"Your choice to {concise_action} shifts the balance of the moment at the {loc}.",
+        f"Following through—to {concise_action}—forces the scene to answer with something concrete.",
+        f"As you {concise_action}, a small detail near the {feature} snaps into focus.",
+        f"You press ahead and {concise_action}; the quiet around the {feature} tightens around you.",
+        f"Choosing to {concise_action} changes what you can see—and what can see you.",
     ]
 
     beat_lines = {
         'encounter': f"Movement catches your eye near the {feature}: someone steps into your awareness.",
-        'obstacle': f"A deliberate blockage at the {feature} arrests your progress; someone clearly wanted this route barred.",
-        'revelation': f"A telling sign near {feature} clarifies the situation: fresh marks point to recent activity by {faction}.",
-        'transition': f"Beyond the {loc}, a viable thoroughfare toward {region} opens through the {weather}.",
-        'conflict': f"Hostile intent flares around the {feature}; you have mere seconds to defend your position against {faction}.",
-        'rest': f"A moment of respite settles over the {loc}, giving you quiet shelter beneath {feature}.",
-        'discovery': f"At the base of the {feature}, you uncover a tangible clue left by a previous crossing.",
+        'obstacle': f"A deliberate block at the {feature} stalls your path; someone meant this route to hold.",
+        'revelation': f"A sharp detail near the {feature} shifts the picture: fresh traces point straight to {faction}.",
+        'transition': f"Beyond the {loc}, a passable route toward {region} opens through the {weather}.",
+        'conflict': f"Hostility flares near the {feature}; seconds shrink before {faction} {_verb_agree(faction, 'presses', 'press')} the gap.",
+        'rest': f"A brief pocket of stillness settles over the {loc}, letting you catch your breath beside the {feature}.",
+        'discovery': f"By the {feature}, you uncover a tangible clue left behind from an earlier crossing.",
     }
 
-    chosen = random.choice(openings.get(intent, openings['explore']))
-    action_line = action_variants[turn % len(action_variants)]
+    chosen = _pick(openings.get(intent, openings['explore']), f'open_{intent}')
+    action_line = _pick(action_variants, 'action_var')
     line = beat_lines.get(beat, beat_lines['discovery'])
+
+    subtext_lines = []
     if beat == 'encounter' and ctx.get('npc'):
         npc = ctx['npc']
-        genre = state.get('genre', 'fantasy')
+        npc_short = _npc_short_name(npc['name'])
+        npc_role = npc['name'].split(',', 1)[1].strip() if ',' in npc['name'] else ''
+        npc_intro = f"{npc_short}, {npc_role}" if npc_role else npc_short
         comm_mode = ctx.get('comm_mode') or ('radio_comms' if genre == 'scifi' else 'feline_sensory' if genre == 'feline' else 'cyber_link' if genre == 'cyberpunk' else 'spoken')
         dialogue = _npc_dialogue_line_adaptive(state, npc, ctx)
         if comm_mode == 'radio_comms' or genre == 'scifi':
-            line = f"A signal transmission from {npc['name']} breaks through on your helmet receiver. {dialogue}"
+            line = f"A signal transmission from {npc_intro} breaks through your receiver. {dialogue}"
         elif comm_mode == 'feline_sensory' or genre == 'feline':
-            line = f"A sudden movement draws your ears back: {npc['name']} watches from nearby. {dialogue}"
+            line = f"A sudden shift draws your ears back: {npc_intro} watches from nearby. {dialogue}"
         elif comm_mode == 'cyber_link' or genre == 'cyberpunk':
-            line = f"An encrypted neural packet pings from {npc['name']}. {dialogue}"
+            line = f"An encrypted neural packet pings from {npc_intro}. {dialogue}"
         else:
-            line = f"{npc['name']} steps into view near the {feature}. {dialogue}"
+            line = f"{npc_intro} steps into view near the {feature}. {dialogue}"
 
-    # Weave premise naturally and atmospherically
-    harvest = state.get('opening_keywords_harvest', {})
-    nouns = harvest.get('nouns', [])
-    target_nouns = [n for n in nouns if n != role]
-    target = target_nouns[-1] if target_nouns else (nouns[0] if nouns else '')
+        # Surface NPC memory/relationship subtext when an NPC is encountered again
+        if npc.get('knowledge_of_player') and len(npc['knowledge_of_player']) > 1:
+            subtext_lines.append(_npc_memory_sentence(npc))
+        if npc.get('tic') and genre != 'feline' and random.random() < 0.55:
+            subtext_lines.append(_format_npc_tic(npc['tic']))
+        ns = NarrativeState(state)
+        if ns.entities.get_edges(source='player', target=npc['name'], edge_type='debt'):
+            subtext_lines.append(f"{npc_short} watches with calculated patience, remembering what is owed.")
+
+    # Surface faction grudge subtext from EntityGraph
+    ns = NarrativeState(state)
+    if ns.entities.get_edges(source='player', target=faction, edge_type='grudge'):
+        subtext_lines.append(f"Old friction with {faction} hangs low over the {loc}.")
+
+    # Surface revisit memory when returning to a location
+    revisit_note = _get_natural_revisit_sentence(state, ctx)
+    # Only include revisit sentence periodically to avoid repetition every single turn.
+    if revisit_note and turn % 3 != 0:
+        revisit_note = ''
+
+    # Weave premise cleanly without repeating the exact same sentence every turn
+    target = _pick_premise_target(state)
     premise_anchor = ''
-    if target:
+    if target and (turn % 2 == 0 or beat in ('revelation', 'transition')):
         is_proper = target.lower() in ('jupiter', 'mars', 'europa', 'earth', 'tokyo', 'london', 'venus', 'saturn', 'neptune')
         if target.lower() == 'orbit':
-            premise_anchor = f"The unforgiving physics of orbital trajectory sharpen your resolve in the quiet of the {loc}."
+            pool = [
+                f"The cold arithmetic of orbital drift never lets up at the {loc}.",
+                f"Every second wasted inside the {loc} narrows your window in orbit.",
+            ]
         elif is_proper:
-            premise_anchor = f"The thought of {target.title()} sharpens your resolve in the quiet of the {loc}."
+            pool = [
+                f"The pull of {target.title()} lingers behind every choice you make at the {loc}.",
+                f"{target.title()} sits at the back of your mind, patient and unforgiving.",
+            ]
         elif target in PERSON_NOUNS:
-            premise_anchor = f"The search for {PREMISE_NOUN_PHRASING.get(target, (f'your {target}',))[0]} remains your guiding compass."
+            who = PREMISE_NOUN_PHRASING.get(target, (f'your {target}',))[0]
+            pool = [
+                f"Every clue you weigh points back to {who}.",
+                f"You stay moving because {who} still has no clean ending.",
+            ]
         elif target in PLACE_NOUNS:
-            premise_anchor = f"Every step through the {loc} brings you closer to {PREMISE_NOUN_PHRASING.get(target, (f'the {target}',))[0]}."
+            where = PREMISE_NOUN_PHRASING.get(target, (f'the {target}',))[0]
+            pool = [
+                f"Each turn through the {loc} feels measured by how close it brings you to {where}.",
+                f"{_cap_first(where)} remains the unseen horizon pulling you onward.",
+            ]
         elif target in ('cure', 'oxygen', 'food', 'water', 'supplies'):
-            premise_anchor = f"The urgent necessity of {PREMISE_NOUN_PHRASING.get(target, (f'the {target}',))[0]} drives your every choice."
+            need = PREMISE_NOUN_PHRASING.get(target, (f'the {target}',))[0]
+            pool = [
+                f"The need for {need} sharpens every small risk at the {loc}.",
+                f"Nothing here lets you forget how short the margin is on {need}.",
+            ]
         else:
             phrased = PREMISE_NOUN_PHRASING.get(target, (f"the {target}",))[0]
-            premise_anchor = f"The thought of {phrased} sharpens your resolve in the quiet of the {loc}."
+            pool = [
+                f"The trail back to {phrased} stays close beneath the surface of the {loc}.",
+                f"Your attention keeps returning to {phrased}, even as the {loc} tries to distract you.",
+            ]
+        premise_anchor = _pick(pool, 'premise_anchor')
 
     motif = _get_motif_text(state)
+
+    # Occasional lore sensory detail (only when not redundant with motif)
+    extra_sensory = ''
+    if lore_sensory and random.random() < 0.45 and lore_sensory.lower() not in motif.lower():
+        extra_sensory = _cap_first(lore_sensory)
+        if not extra_sensory.endswith('.'):
+            extra_sensory += '.'
+    elif beat == 'obstacle' and lore_hazard:
+        extra_sensory = f"The immediate risk is plain: {lore_hazard}."
+
     hooks = [
-        f"The {faction} would care about what happened here; your next move must be deliberate.",
-        f"The {weather} continues to shift over {desc}, and whatever waits in {region} will not wait forever.",
-        f"The path ahead offers both risk and opportunity; you must choose how to press the advantage.",
-        f"The silence around the {loc} is temporary, and the consequences of your choice are already setting in.",
+        f"{faction_cap} {faction_verb_care} about what happens here; your next step matters.",
+        f"The {weather} shifts over the {loc}, and whatever waits in {region} will not stay still.",
+        f"The opening will not last long—decide how you want to press it.",
+        f"This quiet inside the {loc} is borrowed time, and the ripples are already spreading.",
+        f"What you leave undisturbed here may matter less than what you just moved.",
+        f"The next turn waits on whether you trust caution, leverage, or speed.",
     ]
-    hook = hooks[(turn + len(state.get('events', []))) % len(hooks)]
+    hook = _pick(hooks, 'scene_hook')
 
     parts = [chosen, action_line, line]
+    if revisit_note:
+        parts.append(revisit_note)
+    if subtext_lines:
+        parts.extend(subtext_lines[:2])
     if premise_anchor:
         parts.append(premise_anchor)
     parts.append(motif)
+    if extra_sensory:
+        parts.append(extra_sensory)
 
     pending_item = state.pop('_pending_item_use', None)
     if pending_item:
@@ -1809,7 +2123,15 @@ def _compose_richer_scene(state, ctx, beat, intent, action):
 
     parts.append(hook)
 
-    story = ' '.join(_clean_sentence(p) for p in parts if p)
+    # Guard against accidental "the the " or "The the "
+    cleaned_parts = []
+    for p in parts:
+        cp = _clean_sentence(p)
+        cp = re.sub(r'\b(the)\s+the\b', r'\1', cp, flags=re.I)
+        cp = re.sub(r'\ba\s+([aeiouAEIOU][a-z]+)\b', lambda m: f"an {m.group(1)}" if _a_or_an(m.group(1)) == 'an' else m.group(0), cp)
+        cleaned_parts.append(cp)
+
+    story = ' '.join(p for p in cleaned_parts if p)
     return _shape_scene_prose(state, story, phase)
 
 
@@ -1828,18 +2150,22 @@ def generate_choices(state, beat):
     tool = ROLE_ITEM_OR_TOOL.get(role, 'map' if role == 'cartographer' else 'instincts')
 
     choices = []
+    faction_wants = _verb_agree(faction, 'wants', 'want')
+    faction_says = _verb_agree(faction, 'is saying', 'are saying')
+    tool_reveals = _verb_agree(tool, 'reveals', 'reveal')
     if beat == 'encounter' and npc:
+        npc_short = _npc_short_name(npc['name'])
         choices.extend([
-            f"Ask {npc['name']} what {faction} wants at the {loc}",
-            f"Watch {npc['name'].split(',')[0]} while you compare their story to your {tool}",
-            f"Offer {npc['name'].split(',')[0]} a cautious truth about the {loc}",
+            f"Ask {npc_short} what {faction} {faction_wants} at the {loc}",
+            f"Watch {npc_short} while you compare their story to your {tool}",
+            f"Offer {npc_short} a cautious truth about the {loc}",
         ])
     elif beat == 'obstacle':
         third_choice = (f"Leave a map mark at the {loc} before forcing passage"
                         if role == 'cartographer'
                         else f"Use your {tool} to find a safer way through the {loc}")
         choices.extend([
-            f"Measure the blocked line through the {loc} like a {role}",
+            f"Measure the blocked line through the {loc} like {_a_or_an(role)} {role}",
             f"Search the {obj} for a safer way past the {loc}",
             third_choice,
         ])
@@ -1852,7 +2178,7 @@ def generate_choices(state, beat):
     elif beat == 'transition':
         second_choice = (f"Check whether your map lies about the next stretch of {region}"
                          if role == 'cartographer'
-                         else f"Check what your {tool} reveals about the next stretch of {region}")
+                         else f"Check what your {tool} {tool_reveals} about the next stretch of {region}")
         choices.extend([
             f"Mark the road out of the {loc} before you follow it",
             second_choice,
@@ -1874,12 +2200,12 @@ def generate_choices(state, beat):
         choices.extend([
             first_choice,
             f"Count supplies at the {loc} and decide what can be spared",
-            f"Listen for what {faction} are saying about you in {region}",
+            f"Listen for what {faction} {faction_says} about you in {region}",
         ])
     else:
         second_choice = (f"Compare the {loc} against the map you no longer trust"
                          if role == 'cartographer'
-                         else f"Scout the {loc} through the lens of a {role}")
+                         else f"Scout the {loc} through the lens of {_a_or_an(role)} {role}")
         choices.extend([
             f"Study the {obj} at the {loc} until {obj_gives} a usable fact",
             second_choice,
@@ -1921,7 +2247,7 @@ def _role_specific_choice(state, beat):
     role = state.get('player_role', 'wanderer')
     location = state.get('location', 'road')
     region = state.get('world', {}).get('current_region', 'region')
-    npc = state.get('last_npc', 'the stranger')
+    npc = _npc_short_name(state.get('last_npc', 'the stranger'))
     table = {
         'cartographer': {
             'discovery': f"Compare the {location} against the map you no longer trust",
@@ -2094,7 +2420,7 @@ def _ensure_state_defaults(state, new_game=False):
     first_region = world['regions'][0]['name'] if world['regions'] else 'Veldmoor'
     world.setdefault('current_region', first_region)
     world.setdefault('time', {'day': 1, 'slot': 'dawn', 'turns_in_slot': 0})
-    world.setdefault('weather', random.choice(WEATHER_STATES))
+    world.setdefault('weather', random.choice(GENRE_WEATHER.get(genre, WEATHER_STATES)))
     world.setdefault('reputation', {r['name']: 'unknown' for r in world['regions']})
     for region in world['regions']:
         world['reputation'].setdefault(region['name'], 'unknown')
@@ -2131,7 +2457,8 @@ def _ensure_state_defaults(state, new_game=False):
 def _hydrate_faction_dispositions(state):
     """Ensure every known faction has a persistent numeric disposition."""
     dispositions = state.setdefault('faction_dispositions', {})
-    for faction in REGION_FACTIONS:
+    genre = state.get('genre', 'fantasy')
+    for faction in GENRE_FACTIONS.get(genre, REGION_FACTIONS):
         dispositions.setdefault(faction, 0)
     for region in state.get('world', {}).get('regions', []):
         if region.get('faction'):
@@ -2309,7 +2636,7 @@ def _generate_world(genre, opening):
         'regions': regions,
         'current_region': regions[0]['name'] if regions else 'Veldmoor',
         'time': {'day': 1, 'slot': 'dawn', 'turns_in_slot': 0},
-        'weather': random.choice(WEATHER_STATES),
+        'weather': random.choice(GENRE_WEATHER.get(genre, WEATHER_STATES)),
         'reputation': {r['name']: 'unknown' for r in regions},
         'rumours': _initial_rumours(regions),
     }
@@ -2355,7 +2682,7 @@ def _advance_world(state, intent, beat):
         if time['slot'] == 'dawn':
             time['day'] = time.get('day', 1) + 1
         if random.random() < 0.45:
-            world['weather'] = random.choice(WEATHER_STATES)
+            world['weather'] = random.choice(GENRE_WEATHER.get(state.get('genre', 'fantasy'), WEATHER_STATES))
 
     region = world.get('current_region')
     rep = world.setdefault('reputation', {})
@@ -2403,7 +2730,15 @@ def _witness_context(state, intent):
         witness = random.choice(['no one certain', 'a half-seen roof watcher', faction])
     else:
         witness = random.choice([faction, 'a toll child', 'a road seller', 'a hidden scout'])
-    heard_by = random.choice([faction, 'market gossip', 'the next inn', 'a courier line', 'pilgrim rumour'])
+    genre = state.get('genre', 'fantasy')
+    heard_pools = {
+        'scifi': [faction, 'relay chatter', 'dock telemetry', 'the next hab', 'orbital dispatch'],
+        'cyberpunk': [faction, 'street mesh chatter', 'fixer gossip', 'a burner feed', 'subnet rumors'],
+        'feline': [faction, 'scent marks on the wall', 'the alley chatter', 'the corner gulls', 'yard rumor'],
+        'mystery': [faction, 'barroom talk', 'the precinct desk', 'dockside gossip', 'the morning papers'],
+        'horror': [faction, 'whispered prayers', 'watchhouse talk', 'tomb-side rumor', 'the shuttered inn'],
+    }
+    heard_by = random.choice(heard_pools.get(genre, [faction, 'market gossip', 'the next inn', 'a courier line', 'pilgrim rumour']))
     return witness, heard_by
 
 def _enqueue_consequence(state, branch_event, intent, beat):
@@ -2517,11 +2852,16 @@ def _simulate_ambient_world(state, intent, beat):
             state['continuity']['world_flags'].setdefault('rumours_distorted', [])
             _append_unique(state['continuity']['world_flags']['rumours_distorted'], key)
 
-    if random.random() < 0.35:
+    if random.random() < 0.4:
+        genre = state.get('genre', 'fantasy')
         category = _location_category(state.get('location', 'road'))
-        events = globals().get('AMBIENT_EVENTS', {}).get(category, [])
-        if events:
-            state['_pending_ambient_line'] = _pick(events, f'ambient_{category}')
+        genre_events = globals().get('GENRE_AMBIENT_EVENTS', {}).get(genre)
+        if genre_events:
+            state['_pending_ambient_line'] = _pick(genre_events, f'ambient_genre_{genre}')
+        else:
+            events = globals().get('AMBIENT_EVENTS', {}).get(category, [])
+            if events:
+                state['_pending_ambient_line'] = _pick(events, f'ambient_{category}')
 
 def _apply_pivot_if_due(state, beat, intent):
     """Apply a structural world pivot every sixth turn."""
@@ -2825,8 +3165,27 @@ def _make_named_npc(state):
 
 
 def _create_item(state, item_type=None, name=None):
-    """Create a procedural inventory item dictionary."""
+    """Create a procedural inventory item dictionary adapted to the current genre."""
     item_type = item_type if item_type in ITEM_TYPES else random.choice(ITEM_TYPES)
+    genre = state.get('genre', 'fantasy')
+    genre_pool = globals().get('GENRE_ITEMS', {}).get(genre, {}).get(item_type)
+    if not name and genre_pool:
+        picked_name, picked_effect = random.choice(genre_pool)
+        desc_map = {
+            'scifi': f"Standard-issue salvage found near {state.get('location', 'the station')}, lightly scarred by vacuum and cold.",
+            'cyberpunk': f"Street-grade gear picked up near {state.get('location', 'the sprawl')}, still warm from recent use.",
+            'feline': f"A small find tucked beside {state.get('location', 'the alley')}, sharp with familiar street scents.",
+            'mystery': f"An item pulled from the damp corners of {state.get('location', 'the scene')}, bearing quiet wear.",
+            'horror': f"A grim keepsake rescued from {state.get('location', 'the hall')}, cold against your palm.",
+        }
+        return {
+            'name': picked_name,
+            'type': item_type,
+            'description': desc_map.get(genre, f"Found near {state.get('location', 'the road')}."),
+            'weight': random.choice(ITEM_WEIGHTS),
+            'effect': picked_effect,
+        }
+
     material = _pick(ENV_VARS['surface'])
     noun_map = {
         'weapon': ['blade', 'hatchet', 'spear', 'knife'],
@@ -2839,7 +3198,7 @@ def _create_item(state, item_type=None, name=None):
     }
     noun = random.choice(noun_map[item_type])
     if not name:
-        if item_type == 'weapon' and random.random() < 0.4:
+        if item_type == 'weapon' and genre in ('fantasy', 'adventure') and random.random() < 0.4:
             name = random.choice(["Mireth's Blade", "Ashwake", "The Frost-Hilt", "Veldmoor Fang"])
         else:
             name = f"{material.capitalize()} {noun}"
@@ -3290,18 +3649,8 @@ class StoryEngine:
         ctx = _scene_context(state, beat='discovery', intent='explore', action=opening)
         state['current_scene'] = ctx
 
-        harvest = state.get('opening_keywords_harvest', {})
-        nouns = harvest.get('nouns', [])
         role = state.get('player_role', 'wanderer')
-        loc_words = set(loc.lower().split())
-        desc_nouns = [n for n in nouns if n != role and n != loc.lower() and n not in loc_words]
-        preferred = [n for n in desc_nouns if n in PREMISE_NOUN_PHRASING or n in PERSON_NOUNS]
-        if preferred:
-            target_noun = preferred[-1]
-        elif desc_nouns:
-            target_noun = desc_nouns[-1]
-        else:
-            target_noun = nouns[-1] if nouns else None
+        target_noun = _pick_premise_target(state) or None
 
         if target_noun and target_noun in PREMISE_NOUN_PHRASING:
             phrased_premise = PREMISE_NOUN_PHRASING[target_noun][0]
@@ -3486,7 +3835,7 @@ class StoryEngine:
         # Assign NPC tag when encountering
         if beat == 'encounter':
             tags = ['warning','promise','threat','gift','riddle','silence','prophecy']
-            npc = state.get('last_npc', 'the stranger')
+            npc = _npc_short_name(state.get('last_npc', 'the stranger'))
             npc_tags = state.setdefault('npc_tags', {})
             npc_tags[npc] = random.choice(tags)
             if len(npc_tags) > 8:
@@ -3727,14 +4076,21 @@ def _maybe_checkpoint(state, beat, turn):
 def _simulate_faction_threads(state):
     """Simulate faction goal progress off-screen, triggering events and location-based consequence triggers."""
     ns = NarrativeState(state)
-    factions = REGION_FACTIONS
+    genre = state.get('genre', 'fantasy')
+    factions = GENRE_FACTIONS.get(genre, REGION_FACTIONS)
     faction_threads = state.setdefault('faction_threads', [])
-    
+
     # Initialize faction threads if empty
     if not faction_threads:
-        # Choose 2 random factions to track
-        for f in random.sample(factions, 2):
-            goals = ["securing borders", "hunting defectors", "extracting tithes", "gathering relics"]
+        genre_goals = {
+            'scifi': ["locking down orbital relays", "salvaging derelict cores", "tightening airlock rations", "sweeping dead frequencies"],
+            'cyberpunk': ["purging leaked subnets", "locking down district transit", "hunting rogue couriers", "seizing street clinics"],
+            'feline': ["claiming the alley bins", "guarding the warm cellar vents", "patrolling the brick wall", "pushing out rivals"],
+            'mystery': ["burying witness statements", "sweeping the dockside yards", "shaking down informants", "locking up old case files"],
+            'horror': ["sealing the lower crypts", "counting missing townsfolk", "extinguishing old lanterns", "guarding the ash gate"],
+        }
+        goals = genre_goals.get(genre, ["securing borders", "hunting defectors", "extracting tithes", "gathering relics"])
+        for f in random.sample(factions, min(2, len(factions))):
             faction_threads.append({
                 'faction': f,
                 'goal': random.choice(goals),

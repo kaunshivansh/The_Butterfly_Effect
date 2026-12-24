@@ -82,6 +82,22 @@ class LoreManager:
         return None
 
     @classmethod
+    def _is_clean_atmospheric_line(cls, text: str) -> bool:
+        """Guard against raw encyclopedic trivia leaking into story prose."""
+        if not text or len(text) > 150:
+            return False
+        t = text.strip()
+        if any(marker in t for marker in (
+            "population of", "bounded on the", "serialized in", "television series",
+            "theme park", "square kilometers", "metropolitan area", "born in ",
+            "located in ", "is a city", "is the capital", "wikipedia",
+        )):
+            return False
+        if re.search(r"\b(19\d\d|20\d\d)\b", t):
+            return False
+        return True
+
+    @classmethod
     def get_lore_pack(cls, genre_id: str) -> dict | None:
         """Get a specific lore pack by genre_id."""
         packs = cls.load_all_lore_packs()
@@ -94,7 +110,8 @@ class LoreManager:
         role = state.get("player_role", "")
         genre = state.get("genre", "")
 
-        lore = cls.detect_or_scrape_lore(f"{opening} {role} {genre}", role=role, setting=ctx.get("location", ""))
+        # Use local corpus lookup during turn generation so turns stay fast & deterministic.
+        lore = cls.detect_lore_pack(f"{opening} {role} {genre}")
         if not lore:
             return ctx
 
@@ -102,11 +119,24 @@ class LoreManager:
         ctx["lore_genre"] = lore.get("genre_id")
         ctx["comm_mode"] = lore.get("communication_mode", "spoken")
 
-        # If lore provides specific environment variants
-        env_list = lore.get("environment", [])
-        if env_list and not ctx.get("lore_enriched"):
-            # Select environment description that matches premise
-            ctx["lore_environment"] = env_list[abs(hash(ctx.get("location", ""))) % len(env_list)]
+        # Keep lore sensory/environment details additive rather than clobbering the real location description.
+        sensory_list = [s for s in lore.get("sensory_details", []) if cls._is_clean_atmospheric_line(s)]
+        if sensory_list:
+            turn = int(state.get("turn", 0))
+            ctx["lore_sensory"] = sensory_list[turn % len(sensory_list)]
+
+        env_list = [e for e in lore.get("environment", []) if cls._is_clean_atmospheric_line(e)]
+        if env_list:
+            turn = int(state.get("turn", 0))
+            ctx["lore_environment"] = env_list[(abs(hash(ctx.get("location", ""))) + turn) % len(env_list)]
+
+        hazards = [h for h in lore.get("hazards", []) if cls._is_clean_atmospheric_line(h)]
+        if hazards:
+            ctx["lore_hazard"] = hazards[int(state.get("turn", 0)) % len(hazards)]
+
+        choice_templates = [c for c in lore.get("choice_templates", []) if cls._is_clean_atmospheric_line(c)]
+        if choice_templates:
+            ctx["lore_choices"] = choice_templates
 
         # If lore provides realistic genre NPCs
         npcs = lore.get("npcs", [])

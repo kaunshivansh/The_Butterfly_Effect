@@ -116,21 +116,31 @@ def scrape_and_create_lore_pack(premise: str, role: str = "", setting: str = "")
     combined_text = " ".join(scraped_extracts)
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", combined_text) if len(s.strip()) > 25]
 
-    # 4. Extract realistic facts and atmospheric elements
-    env_sentences = [s for s in sentences if any(w in s.lower() for w in ("in", "city", "region", "area", "built", "located", "place", "structure", "room", "center"))][:4]
-    if not env_sentences:
-        env_sentences = [
-            f"a quiet, high-walled chamber steeped in the history of {genre_id.replace('_', ' ')}",
-            f"the threshold of {setting or 'the district'}, where old traditions meet sudden change",
-        ]
+    # 4. Synthesize atmospheric environment phrases without dumping raw encyclopedic trivia
+    role_label = genre_id.replace("_", " ")
+    setting_label = (setting or "the district").strip()
+    env_sentences = [
+        f"a quiet, high-walled corner steeped in the daily craft of the {role_label}",
+        f"the worn threshold of {setting_label}, where old habits meet sudden change",
+        f"a narrow passage marked by the tools, soot, and quiet watchfulness of {role_label} work",
+    ]
 
-    terminology = list(dict.fromkeys([w.lower() for w in re.findall(r"\b[A-Z][a-z]{3,}\b", combined_text)]))[:10]
+    stop_terms = {
+        "the", "this", "that", "with", "from", "they", "their", "there", "these", "those",
+        "however", "during", "after", "before", "under", "between", "about", "state",
+        "united", "states", "county", "province", "canada", "canadian", "american", "english",
+        "million", "century", "series", "film", "novel", "manga", "anime", "park", "studio",
+    }
+    terminology = list(dict.fromkeys([
+        w.lower() for w in re.findall(r"\b[A-Z][a-z]{3,}\b", combined_text)
+        if w.lower() not in stop_terms
+    ]))[:10]
     if not terminology:
-        terminology = [genre_id.replace("_", " "), "chronicle", "threshold", "archives", "quarters"]
+        terminology = [role_label, "chronicle", "threshold", "archives", "quarters"]
 
     npcs = [
         {"name": f"The Elder {genre_id.replace('_', ' ').title()}", "role": "senior advisor", "format": comm_mode},
-        {"name": f"Courier of {setting.title() or 'the Quarter'}", "role": "messenger", "format": comm_mode},
+        {"name": f"Courier of {setting_label.title()}", "role": "messenger", "format": comm_mode},
     ]
 
     dialogue_templates = [

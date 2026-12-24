@@ -72,8 +72,9 @@
     }
   ],
   "dialogue_templates": [
-    "\"{name} warned you to drop this case three days ago,\" the voice says through the smoke. \"Curiosity has a habit of ending at the coroner's slab.\"",
-    "\"{name} didn't tell you the whole story,\" Mickey whispers, pressing a crumpled matchbook into your palm. \"Check the address inside.\""
+    "\"{name} told me to tell you to drop this case,\" the voice comes low through the haze. \"Curiosity has a habit of ending at the coroner's slab.\"",
+    "{name} slides a crumpled matchbook across the damp edge of the {location}. \"Check the address inside before the precinct gets there.\"",
+    "\"Everyone at the {location} has an alibi,\" {name} says quietly. \"That usually means someone bought two.\""
   ],
   "sensory_details": [
     "the cold trickle of rain sneaking past your upturned trenchcoat collar",

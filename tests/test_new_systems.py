@@ -810,6 +810,39 @@ class SecurityAndHardeningTest(unittest.TestCase):
         action_data = res.get_json()
         self.assertEqual(action_data.get("turn"), 2)
 
+    def test_prose_quality_and_genre_coherence_across_turns(self):
+        premises = [
+            ("I am a disgraced cartographer whose maps led an army to its death", "cartographer"),
+            ("I am an astronaut stranded on Mars looking for oxygen", "scifi"),
+            ("A detective in a rainy alley investigates a murdered collector", "mystery"),
+            ("I am a stray cat prowling a rain-slicked alleyway looking for food", "feline"),
+        ]
+        bad_snippets = (",;", "the the ", "bounded on the north", "canadian province", "yuba county", "netflix", "shōnen", "ashwake")
+        for premise, label in premises:
+            random.seed(42)
+            state = StoryEngine.create_state(premise)
+            opening, _, choices, _ = StoryEngine.generate_opening(premise, state)
+            self.assertTrue(opening and choices, label)
+            for t in range(6):
+                story, _, choices, _, state = StoryEngine.generate(state, choices[0])
+                low = story.lower()
+                for bad in bad_snippets:
+                    if bad == "ashwake" and label not in ("scifi", "feline", "mystery"):
+                        continue
+                    self.assertNotIn(bad, low, f"[{label} turn {t+2}] found {bad!r} in: {story}")
+                if label == "scifi":
+                    self.assertNotIn("cart passes with its wheels", low)
+                    self.assertNotIn("toll notice", low)
+                    self.assertNotIn("thin rain", low)
+                if label == "feline":
+                    self.assertNotIn("exiled banner-men", low)
+                    self.assertNotIn("soldiers in red", low)
+                for c in choices:
+                    self.assertNotIn("senior advisor", c.lower())
+                    self.assertNotIn("damaged station android", c.lower())
+                    self.assertNotIn("cynical precinct cop", c.lower())
+                    self.assertNotIn("a astronaut", c.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

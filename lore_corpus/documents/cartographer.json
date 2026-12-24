@@ -1,78 +1,72 @@
 {
   "genre_id": "cartographer",
-  "name": "Cartographer Chronicles",
+  "name": "Wayward Cartographer & Unmapped Frontier",
   "keywords": [
     "cartographer",
-    "disgraced",
-    "whose",
     "maps",
-    "army",
-    "death",
-    "adventure"
+    "mapmaker",
+    "compass",
+    "survey",
+    "chart",
+    "charts",
+    "borderline",
+    "theodolite",
+    "atlases",
+    "bearing"
   ],
   "communication_mode": "spoken",
   "scraped_sources": [
     {
-      "title": "Lake Ontario",
-      "description": "Easternmost of Great Lakes in North America",
-      "extract": "Lake Ontario is one of the five Great Lakes of North America. It is bounded on the north, west, and southwest by the Canadian province of Ontario, and on the south and east by the U.S. state of New York. The Canada\u2013United States border spans the centre of the lake. On the Canadian side, the major cities are Kingston, Mississauga, Toronto, Hamilton, and St. Catharines. On the American side, the major cities are Rochester and Watertown."
-    },
-    {
-      "title": "Oscar Baumann",
-      "description": "Austrian explorer, cartographer and ethnographer",
-      "extract": "Oscar Baumann was an Austrian explorer, cartographer and ethnographer."
-    },
-    {
       "title": "Cartography",
-      "description": "Study and practice of making maps",
-      "extract": "Cartography is the study and practice of making and using maps. Combining science, aesthetics and technique, cartography builds on the premise that reality can be modeled in ways that communicate spatial information effectively."
+      "description": "Practice of making and using maps",
+      "extract": "Cartography is the study and practice of making and using maps, combining observation, surveying, and drafting to represent terrain, routes, and boundaries."
     }
   ],
   "environment": [
-    "It is bounded on the north, west, and southwest by the Canadian province of Ontario, and on the south and east by the U.S.",
-    "On the Canadian side, the major cities are Kingston, Mississauga, Toronto, Hamilton, and St.",
-    "Cartography is the study and practice of making and using maps.",
-    "Combining science, aesthetics and technique, cartography builds on the premise that reality can be modeled in ways that communicate spatial information effectively."
+    "a weathered survey post marked with faded azimuth lines and wax-sealed bearing logs",
+    "a wind-scoured ridge where cairns mark a road that no longer matches the ink on your chart",
+    "a cramped drafting lean-to smelling of pine resin, iron gall ink, and damp vellum"
   ],
   "hazards": [
-    "an unexpected challenge arising from the tensions in crater lake"
+    "a washed-out boundary marker where a forged survey line leads toward the cliff edge",
+    "a damp squall blurring fresh graphite bearings before they can dry",
+    "a scout patrol watching anyone who carries ink and a sighting compass"
   ],
   "terminology": [
-    "lake",
-    "ontario",
-    "great",
-    "lakes",
-    "north",
-    "america",
-    "canadian",
-    "york",
-    "canada",
-    "united"
+    "sighting compass",
+    "vellum chart",
+    "iron gall ink",
+    "survey cairn",
+    "bearing line",
+    "chain measure",
+    "contour mark",
+    "brass dividers"
   ],
   "npcs": [
     {
-      "name": "The Elder Cartographer",
-      "role": "senior advisor",
+      "name": "Warden Hasek",
+      "role": "retired border surveyor",
       "format": "spoken"
     },
     {
-      "name": "Courier of Crater Lake",
-      "role": "messenger",
+      "name": "Tessa Reed",
+      "role": "waystation courier",
       "format": "spoken"
     }
   ],
   "dialogue_templates": [
-    "\"Stay vigilant,\" {name} cautions in low tones. \"What happened at the {location} was only the beginning.\"",
-    "{name} steps forward with a measured nod: \"If you seek answers, you will not find them by standing still.\""
+    "\"The road changed before the ink dried,\" {name} says quietly, tapping a fingernail beside the {location}.",
+    "{name} studies your bearing lines for a long beat. \"Whoever sold you that survey wanted someone lost.\""
   ],
   "sensory_details": [
-    "the faint, unmistakable scent of aged parchment, dry timber, and cold stone",
-    "the muted echoes of footsteps vibrating across the stone floor"
+    "the dry scrape of brass dividers shifting across damp vellum",
+    "the sharp scent of iron gall ink mixing with rain on slate",
+    "the distant clatter of loose scree shifting down an unmarked ridge"
   ],
   "choice_templates": [
-    "Investigate the archives at the {location} for hidden historical records",
-    "Consult your notes and plan your next move with deliberate caution",
-    "Confront the watchful observer near the entrance to demand an explanation",
-    "Survey the surrounding ground for signs of recent passage"
+    "Sight a fresh compass bearing from the {location}",
+    "Cross-check the local landmarks against your inked margins",
+    "Mark the discrepancy in charcoal before moving on",
+    "Look for older survey cairns hidden beneath the brush"
   ]
 }

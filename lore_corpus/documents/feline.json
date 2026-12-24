@@ -75,9 +75,9 @@
     }
   ],
   "dialogue_templates": [
-    "Across the yard, {name} lowers its ears flat and emits a warning rasp: the alley has already been claimed.",
-    "From the open doorway, {name} tosses a scrap of warm fat into the sawdust with a quiet whistle.",
-    "The low, vibrating rumble of {name} rattles against the wooden fence: one step closer means teeth."
+    "Near the wall, {name} pauses, ears twitching toward a faint scrape beyond the crates.",
+    "Across the yard, {name} holds still in the damp shadows, watching your every step without blinking.",
+    "The quiet tension shifts as {name} reacts to a distant clatter down the lane."
   ],
   "sensory_details": [
     "the damp scent of moss, chimney soot, and frying lard riding the evening breeze",
